@@ -15,7 +15,7 @@ from sklearn.metrics import classification_report, confusion_matrix
 import seaborn as sns
 import os
 
-# Create model directory if it doesn't exist
+
 os.makedirs('model', exist_ok=True)
 
 print("=" * 60)

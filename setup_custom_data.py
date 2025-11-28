@@ -11,7 +11,6 @@ def setup_custom_data_folders():
 
     base_dir = 'custom_data'
 
-    # Create train and test directories for each digit (0-9)
     for split in ['train', 'test']:
         for digit in range(10):
             path = os.path.join(base_dir, split, str(digit))
