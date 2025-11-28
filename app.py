@@ -78,94 +78,86 @@ def preprocess_image(image_data):
 
         image_array = np.array(image)
 
-        # Convert to grayscale if needed
+        
         if len(image_array.shape) == 3:
-            if image_array.shape[2] == 4:  # RGBA
-                # For canvas: use alpha channel or RGB
-                # If alpha exists, use it as the drawing mask
+            if image_array.shape[2] == 4: 
+              
                 alpha = image_array[:, :, 3]
                 rgb = image_array[:, :, :3]
-                # Convert RGB to grayscale
+                
                 gray = np.mean(rgb, axis=2)
-                # Use alpha to determine where drawing is
+                
                 if np.max(alpha) > 0:
-                    # Canvas typically has drawing in RGB with alpha
+                    
                     image_array = gray
                 else:
                     image_array = gray
             elif image_array.shape[2] == 3:  # RGB
                 image_array = np.mean(image_array, axis=2)
 
-        # Invert if background is white (digit should be white on black)
-        # MNIST expects white digit on black background
+        
         if np.mean(image_array) > 127:
             image_array = 255 - image_array
 
-        # Convert to uint8 for OpenCV operations
+        
         image_array = image_array.astype(np.uint8)
 
-        # Find bounding box of the digit and center it (like MNIST preprocessing)
+        
         coords = cv2.findNonZero(image_array)
         if coords is not None:
             x, y, w, h = cv2.boundingRect(coords)
 
-            # Extract the digit region
             digit = image_array[y:y+h, x:x+w]
 
-            # Create a square canvas with padding
+           
             max_dim = max(w, h)
-            # Add 20% padding around the digit
+ 
             padding = int(max_dim * 0.2)
             canvas_size = max_dim + 2 * padding
 
-            # Create black canvas
+            
             canvas = np.zeros((canvas_size, canvas_size), dtype=np.uint8)
 
-            # Center the digit on the canvas
+
             x_offset = (canvas_size - w) // 2
             y_offset = (canvas_size - h) // 2
             canvas[y_offset:y_offset+h, x_offset:x_offset+w] = digit
 
             image_array = canvas
 
-        # Adaptive stroke thickness enhancement
-        # Detect if strokes are thin and need thickening
+
         stroke_pixels = np.sum(image_array > 0)
         total_pixels = image_array.size
         stroke_density = stroke_pixels / total_pixels
 
-        # Calculate average stroke intensity
         if stroke_pixels > 0:
             avg_stroke_intensity = np.mean(image_array[image_array > 0])
         else:
             avg_stroke_intensity = 0
 
-        # Apply dilation only if strokes are thin (low density or low intensity)
-        # Thin strokes typically have density < 0.15 or low average intensity
+
         if stroke_density < 0.20 or avg_stroke_intensity < 180:
-            # Thin strokes detected - apply dilation to preserve detail
+
             kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))
             image_array = cv2.dilate(image_array, kernel, iterations=1)
 
-        # Resize to 28x28 using anti-aliasing
+   
         image_pil = Image.fromarray(image_array)
         image_pil = image_pil.resize((28, 28), Image.LANCZOS)
         image_array = np.array(image_pil)
 
-        # Apply slight Gaussian blur to smooth pixelation (like MNIST)
+        
         image_array = cv2.GaussianBlur(image_array, (3, 3), 0)
 
-        # Enhance contrast to ensure strokes are visible
-        # Apply histogram normalization if the image is too faint
+        
         if np.max(image_array) > 0:
-            # Stretch histogram to use full range
+            
             image_array = ((image_array - np.min(image_array)) /
                           (np.max(image_array) - np.min(image_array)) * 255).astype(np.uint8)
 
-        # Normalize to 0-1 range
+
         image_array = image_array.astype('float32') / 255.0
 
-        # Reshape for model input
         image_array = image_array.reshape(1, 28, 28, 1)
 
         # Debug: Log preprocessing stats (don't write file in production)
