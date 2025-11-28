@@ -6,7 +6,6 @@ Description: Train a CNN model on custom handwriting data with optional MNIST au
 
 import ssl
 ssl._create_default_https_context = ssl._create_unverified_context
-
 import numpy as np
 import matplotlib.pyplot as plt
 import keras
@@ -32,11 +31,11 @@ print("=" * 60)
 # ============================================
 CONFIG = {
     'custom_data_dir': 'custom_data',
-    'include_mnist': True,           # Set to False to train ONLY on custom data
-    'mnist_samples_per_digit': 1000, # How many MNIST samples to include per digit (0 = all)
-    'use_transfer_learning': False,  # Set to True to fine-tune existing model
+    'include_mnist': True,           
+    'mnist_samples_per_digit': 1000, 
+    'use_transfer_learning': False, 
     'existing_model_path': 'model/digit_model.h5',
-    'output_model_name': 'model/digit_model.h5',  # Changed to match Flask app
+    'output_model_name': 'model/digit_model.h5',
     'epochs': 20,
     'batch_size': 32,
     'learning_rate': 0.001,
@@ -68,7 +67,7 @@ def load_custom_images(data_dir, split='train'):
         if not os.path.exists(digit_dir):
             continue
 
-        # Load all image formats
+       
         patterns = ['*.png', '*.jpg', '*.jpeg', '*.PNG', '*.JPG', '*.JPEG']
         image_files = []
         for pattern in patterns:
@@ -76,12 +75,11 @@ def load_custom_images(data_dir, split='train'):
 
         for img_path in image_files:
             try:
-                # Load and preprocess image
+           
                 img = load_img(img_path, color_mode='grayscale', target_size=(28, 28))
                 img_array = img_to_array(img)
 
-                # Invert if needed (make sure digit is white on black for model)
-                # Check if image has light background (digit on white)
+            
                 if np.mean(img_array) > 127:
                     img_array = 255 - img_array
 
@@ -99,7 +97,7 @@ X_custom_test, y_custom_test = load_custom_images(CONFIG['custom_data_dir'], 'te
 print(f"  Custom training samples: {len(X_custom_train)}")
 print(f"  Custom test samples: {len(X_custom_test)}")
 
-# Check if we have enough custom data
+
 if len(X_custom_train) == 0:
     print("\n" + "!" * 60)
     print("ERROR: No custom training data found!")
@@ -109,7 +107,7 @@ if len(X_custom_train) == 0:
     print("!" * 60)
     exit(1)
 
-# Count samples per digit
+
 print("\n  Samples per digit (training):")
 for digit in range(10):
     count = np.sum(y_custom_train == digit)
@@ -124,11 +122,11 @@ if CONFIG['include_mnist']:
 
     (X_mnist_train, y_mnist_train), (X_mnist_test, y_mnist_test) = mnist.load_data()
 
-    # Reshape MNIST to match our format
+
     X_mnist_train = X_mnist_train.reshape(-1, 28, 28, 1)
     X_mnist_test = X_mnist_test.reshape(-1, 28, 28, 1)
 
-    # Sample MNIST if configured
+
     if CONFIG['mnist_samples_per_digit'] > 0:
         X_mnist_sampled = []
         y_mnist_sampled = []
@@ -147,7 +145,6 @@ if CONFIG['include_mnist']:
     print(f"  MNIST training samples: {len(X_mnist_train)}")
     print(f"  MNIST test samples: {len(X_mnist_test)}")
 
-    # Combine custom and MNIST data
     X_train = np.concatenate([X_custom_train, X_mnist_train])
     y_train = np.concatenate([y_custom_train, y_mnist_train])
 
@@ -167,7 +164,7 @@ else:
         X_test = X_custom_test
         y_test = y_custom_test
     else:
-        # Split training data if no test data provided
+
         print("  No test data - splitting training data 80/20")
         from sklearn.model_selection import train_test_split
         X_train, X_test, y_train, y_test = train_test_split(
@@ -182,21 +179,20 @@ print(f"  Total test samples: {len(X_test)}")
 # ============================================
 print("\n[3] Preprocessing Data...")
 
-# Normalize pixel values to range [0, 1]
+
 X_train = X_train.astype('float32') / 255.0
 X_test = X_test.astype('float32') / 255.0
 
-# Ensure correct shape
+
 if len(X_train.shape) == 3:
     X_train = X_train.reshape(-1, 28, 28, 1)
 if len(X_test.shape) == 3:
     X_test = X_test.reshape(-1, 28, 28, 1)
 
-# Convert labels to one-hot encoding
+
 y_train_encoded = to_categorical(y_train, 10)
 y_test_encoded = to_categorical(y_test, 10)
 
-# Shuffle training data
 shuffle_idx = np.random.permutation(len(X_train))
 X_train = X_train[shuffle_idx]
 y_train_encoded = y_train_encoded[shuffle_idx]
@@ -214,11 +210,7 @@ if CONFIG['use_transfer_learning'] and os.path.exists(CONFIG['existing_model_pat
 
     model = load_model(CONFIG['existing_model_path'])
 
-    # Freeze early layers (optional - uncomment to freeze)
-    # for layer in model.layers[:-2]:
-    #     layer.trainable = False
-
-    # Recompile with lower learning rate
+   
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=CONFIG['learning_rate'] / 10),
         loss='categorical_crossentropy',
@@ -259,7 +251,7 @@ else:
         metrics=['accuracy']
     )
 
-# Display model architecture
+
 print("\n" + "=" * 60)
 print("MODEL ARCHITECTURE")
 print("=" * 60)
@@ -270,27 +262,27 @@ model.summary()
 # ============================================
 print("\n[5] Training Model with Data Augmentation...")
 
-# Create data augmentation layer to handle different drawing styles
+
 data_augmentation = keras.Sequential([
-    layers.RandomRotation(0.1),  # ±10% rotation
-    layers.RandomZoom(0.1),      # ±10% zoom
-    layers.RandomTranslation(0.1, 0.1),  # ±10% shift
+    layers.RandomRotation(0.1),  
+    layers.RandomZoom(0.1),     
+    layers.RandomTranslation(0.1, 0.1), 
 ])
 
-# Build augmented model for training
+
 augmented_model = keras.Sequential([
     data_augmentation,
     model
 ])
 
-# Compile the augmented model
+
 augmented_model.compile(
     optimizer=keras.optimizers.Adam(learning_rate=CONFIG['learning_rate']),
     loss='categorical_crossentropy',
     metrics=['accuracy']
 )
 
-# Add early stopping to prevent overfitting
+
 early_stopping = keras.callbacks.EarlyStopping(
     monitor='val_loss',
     patience=5,
@@ -321,11 +313,10 @@ print(f"{'=' * 60}")
 print(f"Test Loss: {test_loss:.4f}")
 print(f"Test Accuracy: {test_accuracy * 100:.2f}%")
 
-# Make predictions
+
 y_pred = model.predict(X_test, verbose=0)
 y_pred_classes = np.argmax(y_pred, axis=1)
 
-# Classification Report
 print("\n" + "=" * 60)
 print("CLASSIFICATION REPORT")
 print("=" * 60)
@@ -337,7 +328,7 @@ print(classification_report(y_test, y_pred_classes,
 # ============================================
 print("\n[7] Saving Model...")
 
-# Save only to digit_model.h5 (single model for Flask app)
+
 model.save('model/digit_model.h5')
 print(f"  Model saved as 'model/digit_model.h5'")
 
@@ -359,7 +350,7 @@ plt.ylabel('Accuracy')
 plt.legend()
 plt.grid(True, alpha=0.3)
 
-# Loss plot
+
 plt.subplot(1, 3, 2)
 plt.plot(history.history['loss'], label='Training Loss', linewidth=2)
 plt.plot(history.history['val_loss'], label='Validation Loss', linewidth=2)
@@ -369,7 +360,7 @@ plt.ylabel('Loss')
 plt.legend()
 plt.grid(True, alpha=0.3)
 
-# Confusion Matrix
+
 plt.subplot(1, 3, 3)
 cm = confusion_matrix(y_test, y_pred_classes)
 sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
